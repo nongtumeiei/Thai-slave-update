@@ -1014,6 +1014,45 @@
       return cards;
     }
 
+    function sortCardsArray(cards, mode = 'rank') {
+      if (!Array.isArray(cards)) return [];
+      return [...cards].sort((a, b) => {
+        if (mode === 'suit') {
+          if (a.suit !== b.suit) return a.suit - b.suit;
+          return a.rank - b.rank;
+        }
+        if (a.rank !== b.rank) return a.rank - b.rank;
+        return a.suit - b.suit;
+      });
+    }
+
+    function auditCardCollection(cards, numDecks = 1) {
+      const safeNumDecks = numDecks === 2 ? 2 : 1;
+      const maxPerRank = 4 * safeNumDecks;
+      const seenIds = new Set();
+      const rankCounts = {};
+
+      for (const card of cards || []) {
+        if (!card || !card.id) {
+          return { valid: false, reason: 'พบข้อมูลไพ่ไม่สมบูรณ์', rankCounts };
+        }
+        if (seenIds.has(card.id)) {
+          return { valid: false, reason: `พบไพ่ ID ซ้ำ: ${card.id}`, rankCounts };
+        }
+        seenIds.add(card.id);
+        rankCounts[card.rank] = (rankCounts[card.rank] || 0) + 1;
+        if (rankCounts[card.rank] > maxPerRank) {
+          return {
+            valid: false,
+            reason: `พบแต้ม ${RANKS[card.rank] || card.rank} เกินจำนวน (${rankCounts[card.rank]}/${maxPerRank})`,
+            rankCounts
+          };
+        }
+      }
+
+      return { valid: true, reason: '', rankCounts };
+    }
+
     /**
      * Checks whether the cards form a Straight Flush of the exact same suit
      * and consecutive ranks (no duplicate ranks allowed).
