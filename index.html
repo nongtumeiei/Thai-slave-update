@@ -581,8 +581,10 @@
           <p class="font-bold text-yellow-300 mb-1">3. รูปแบบการลงไพ่ (กติกาสลาฟไทย)</p>
           <p>• <b>ไพ่เดี่ยว (1 ใบ):</b> ลงแต้มสูงกว่า หรือแต้มเท่ากันแต่ดอกใหญ่กว่า (เช่น 5♥ ชนะ 5♦)</p>
           <p>• <b>ไพ่คู่ (2 ใบแต้มเท่ากัน):</b> ลงคู่แต้มสูงกว่า หรือคู่แต้มเท่ากันที่ถือดอกใหญ่กว่า</p>
-          <p>• <b>ไพ่ตอง (3 ใบแต้มเท่ากัน):</b> <span class="text-amber-300 font-semibold">สามารถลงทับไพ่เดี่ยวได้!</span> หรือทับตองที่แต้มต่ำกว่า</p>
-          <p>• <b>โฟร์การ์ด (4 ใบแต้มเท่ากัน):</b> <span class="text-amber-300 font-semibold">สามารถลงทับไพ่คู่ได้!</span> หรือทับโฟร์การ์ดที่แต้มต่ำกว่า</p>
+          <p>• <b>ไพ่เรียงดอก 3 ใบ (Straight Flush 3 ใบ):</b> <span class="text-sky-300 font-semibold">ดอกเดียวกันและเลขเรียงกัน สามารถลงตบไพ่เดี่ยว (1 ใบ) ได้</span> แต่ด้อยกว่าไพ่ตอง (ตองทับได้)</p>
+          <p>• <b>ไพ่ตอง (3 ใบแต้มเท่ากัน):</b> <span class="text-amber-300 font-semibold">สามารถลงทับไพ่เดี่ยว / เรียงดอก 3 ใบได้!</span> หรือทับตองที่แต้มต่ำกว่า</p>
+          <p>• <b>ไพ่เรียงดอก 4 ใบ (Straight Flush 4 ใบ):</b> <span class="text-sky-300 font-semibold">ดอกเดียวกันและเลขเรียงกัน สามารถลงตบไพ่คู่ (2 ใบ) ได้</span> แต่ด้อยกว่าโฟร์การ์ด (โฟร์การ์ดทับได้)</p>
+          <p>• <b>โฟร์การ์ด (4 ใบแต้มเท่ากัน):</b> <span class="text-amber-300 font-semibold">สามารถลงทับไพ่คู่ / เรียงดอก 4 ใบได้!</span> หรือทับโฟร์การ์ดที่แต้มต่ำกว่า</p>
         </div>
         <div class="p-3 rounded-xl bg-emerald-900/50 border border-emerald-700/50">
           <p class="font-bold text-yellow-300 mb-1">4. การผ่าน (หมอบ) และตำแหน่ง</p>
@@ -1013,87 +1015,77 @@
     }
 
     /**
-     * Audits an array of card objects to guarantee:
-     * 1. Zero duplicate card IDs
-     * 2. No rank exceeds maxPerRank (4 for 1 deck, 8 for 2 decks)
+     * Checks whether the cards form a Straight Flush of the exact same suit
+     * and consecutive ranks (no duplicate ranks allowed).
      */
-    function auditCardCollection(cards, numDecks) {
-      const maxPerRank = 4 * numDecks;
-      const idSet = new Set();
-      const rankCounts = Array(13).fill(0);
-
-      for (const c of cards) {
-        if (idSet.has(c.id)) {
-          return { valid: false, reason: `พบไพ่ ID ซ้ำ: ${c.id}` };
-        }
-        idSet.add(c.id);
-        rankCounts[c.rank] = (rankCounts[c.rank] || 0) + 1;
-        if (rankCounts[c.rank] > maxPerRank) {
-          return {
-            valid: false,
-            reason: `ไพ่แต้ม ${RANKS[c.rank]} เกินจำนวน (${rankCounts[c.rank]}/${maxPerRank})`
-          };
-        }
+    function isStraightFlush(cards) {
+      if (cards.length < 3 || cards.length > 4) return false;
+      const firstSuit = cards[0].suit;
+      if (!cards.every(c => c.suit === firstSuit)) return false;
+      const sortedRanks = cards.map(c => c.rank).sort((a, b) => a - b);
+      for (let i = 1; i < sortedRanks.length; i++) {
+        if (sortedRanks[i] !== sortedRanks[i - 1] + 1) return false;
       }
-      return { valid: true, rankCounts, total: cards.length, maxPerRank };
-    }
-
-    function compareCards(a, b) {
-      if (a.rank !== b.rank) return a.rank - b.rank;
-      if (a.suit !== b.suit) return a.suit - b.suit;
-      return a.deck - b.deck;
-    }
-
-    function sortCardsArray(cards, mode = 'rank') {
-      return [...cards].sort((a, b) => {
-        if (mode === 'suit') {
-          if (a.suit !== b.suit) return a.suit - b.suit;
-          return a.rank - b.rank;
-        }
-        return compareCards(a, b);
-      });
+      return true;
     }
 
     /**
      * Evaluates a selected array of cards into a Thai Slave combination:
-     * Returns { valid: boolean, type: 'single'|'pair'|'triple'|'quad', rank: number, maxSuit: number, count: number, reason: string }
+     * Returns { valid: boolean, type: 'single'|'pair'|'straight3'|'triple'|'straight4'|'quad', rank: number, maxSuit: number, count: number, reason: string }
      */
     function evaluateCombo(cards) {
       if (!cards || cards.length === 0) {
         return { valid: false, reason: 'กรุณาเลือกไพ่อย่างน้อย 1 ใบ' };
       }
       if (cards.length > 4) {
-        return { valid: false, reason: 'ไพ่สลาฟลงได้สูงสุดครั้งละ 4 ใบ (โฟร์การ์ด)' };
+        return { valid: false, reason: 'ไพ่สลาฟลงได้สูงสุดครั้งละ 4 ใบ (โฟร์การ์ด / เรียงดอก 4 ใบ)' };
       }
 
       const firstRank = cards[0].rank;
       const allSameRank = cards.every(c => c.rank === firstRank);
-      if (!allSameRank) {
-        return { valid: false, reason: 'ไพ่หลายใบต้องมีแต้มเดียวกัน (คู่ / ตอง / โฟร์การ์ด)' };
+      if (allSameRank) {
+        const maxSuit = Math.max(...cards.map(c => c.suit));
+        const typeMap = {
+          1: 'single',
+          2: 'pair',
+          3: 'triple',
+          4: 'quad'
+        };
+
+        return {
+          valid: true,
+          type: typeMap[cards.length],
+          rank: firstRank,
+          maxSuit: maxSuit,
+          count: cards.length
+        };
       }
 
-      const maxSuit = Math.max(...cards.map(c => c.suit));
-      const typeMap = {
-        1: 'single',
-        2: 'pair',
-        3: 'triple',
-        4: 'quad'
-      };
+      // Check Straight Flush (3 or 4 cards of the same suit with consecutive ranks)
+      if (isStraightFlush(cards)) {
+        const maxRank = Math.max(...cards.map(c => c.rank));
+        return {
+          valid: true,
+          type: cards.length === 3 ? 'straight3' : 'straight4',
+          rank: maxRank,
+          maxSuit: cards[0].suit,
+          count: cards.length
+        };
+      }
 
       return {
-        valid: true,
-        type: typeMap[cards.length],
-        rank: firstRank,
-        maxSuit: maxSuit,
-        count: cards.length
+        valid: false,
+        reason: 'ไพ่หลายใบต้องมีแต้มเดียวกัน (คู่ / ตอง / โฟร์การ์ด) หรือเป็นไพ่เรียงดอกเดียวกัน 3–4 ใบ'
       };
     }
 
     /**
      * Checks if `candidateCards` can legally beat `currentPile`
      * Includes authentic Thai Slave special rules:
-     * - Triple (ตอง 3 ใบ) beats Single (1 ใบ) or lower Triple
-     * - Quad (โฟร์การ์ด 4 ใบ) beats Pair (2 ใบ) or lower Quad
+     * - Straight Flush 3 (เรียงดอก 3 ใบ) beats Single (1 ใบ) or lower Straight Flush 3, but loses to Triple (ตอง)
+     * - Triple (ตอง 3 ใบ) beats Single (1 ใบ), Straight Flush 3, or lower Triple
+     * - Straight Flush 4 (เรียงดอก 4 ใบ) beats Pair (2 ใบ) or lower Straight Flush 4, but loses to Quad (โฟร์การ์ด)
+     * - Quad / Four of a Kind (โฟร์การ์ด 4 ใบ) beats Pair (2 ใบ), Straight Flush 4, or lower Quad
      */
     function canBeatPile(candidateCards, currentPile, mustInclude3Club = false) {
       const combo = evaluateCombo(candidateCards);
@@ -1123,19 +1115,29 @@
         return { ok: false, reason: 'แต้มหรือดอกต้องใหญ่กว่าไพ่บนโต๊ะ!' };
       }
 
-      // Case 2: Triple (ตอง) beats Single (ไพ่เดี่ยว)
-      if (combo.type === 'triple' && pileType === 'single') {
+      // Case 2: Straight Flush 3 (เรียงดอก 3 ใบ) beats Single (ไพ่เดี่ยว)
+      if (combo.type === 'straight3' && pileType === 'single') {
         return { ok: true, combo };
       }
 
-      // Case 3: Quad / Four of a Kind (โฟร์การ์ด) beats Pair (ไพ่คู่)
-      if (combo.type === 'quad' && pileType === 'pair') {
+      // Case 3: Triple (ตอง) beats Single (ไพ่เดี่ยว) AND beats Straight Flush 3 (เรียงดอก 3 ใบ)
+      if (combo.type === 'triple' && (pileType === 'single' || pileType === 'straight3')) {
+        return { ok: true, combo };
+      }
+
+      // Case 4: Straight Flush 4 (เรียงดอก 4 ใบ) beats Pair (ไพ่คู่)
+      if (combo.type === 'straight4' && pileType === 'pair') {
+        return { ok: true, combo };
+      }
+
+      // Case 5: Quad / Four of a Kind (โฟร์การ์ด) beats Pair (ไพ่คู่) AND beats Straight Flush 4 (เรียงดอก 4 ใบ)
+      if (combo.type === 'quad' && (pileType === 'pair' || pileType === 'straight4')) {
         return { ok: true, combo };
       }
 
       return {
         ok: false,
-        reason: `ต้องลงไพ่แบบ "${getComboLabel(pileType)}" (หรือ ตองทับเดี่ยว / โฟร์การ์ดทับคู่)`
+        reason: `ต้องลงไพ่แบบ "${getComboLabel(pileType)}" (เรียงดอก 3 ใบ/ตอง ทับเดี่ยว • ตองทับเรียงดอก 3 ใบ • เรียงดอก 4 ใบ/โฟร์การ์ด ทับคู่ • โฟร์การ์ดทับเรียงดอก 4 ใบ)`
       };
     }
 
@@ -1143,7 +1145,9 @@
       const map = {
         single: 'ไพ่เดี่ยว (Single)',
         pair: 'ไพ่คู่ (Pair)',
+        straight3: 'เรียงดอก 3 ใบ (Straight Flush)',
         triple: 'ไพ่ตอง (Triple)',
+        straight4: 'เรียงดอก 4 ใบ (Straight Flush)',
         quad: 'โฟร์การ์ด (Four of a Kind)'
       };
       return map[type] || type;
@@ -2344,6 +2348,37 @@
         }
       }
 
+      // Group cards by suit to find Straight Flush 3 & 4 candidates
+      const suitGroups = new Map();
+      for (const card of hand) {
+        if (!suitGroups.has(card.suit)) suitGroups.set(card.suit, []);
+        suitGroups.get(card.suit).push(card);
+      }
+      for (const [, suitedCards] of suitGroups.entries()) {
+        // Deduplicate by rank within the same suit (relevant for 2-deck mode)
+        const byRank = new Map();
+        for (const c of suitedCards) {
+          if (!byRank.has(c.rank)) byRank.set(c.rank, c);
+        }
+        const uniqueSorted = [...byRank.values()].sort((a, b) => a.rank - b.rank);
+        for (let i = 0; i <= uniqueSorted.length - 3; i++) {
+          const seq3 = uniqueSorted.slice(i, i + 3);
+          if (seq3[1].rank === seq3[0].rank + 1 && seq3[2].rank === seq3[1].rank + 1) {
+            candidateCombos.push(seq3);
+          }
+          if (i <= uniqueSorted.length - 4) {
+            const seq4 = uniqueSorted.slice(i, i + 4);
+            if (
+              seq4[1].rank === seq4[0].rank + 1 &&
+              seq4[2].rank === seq4[1].rank + 1 &&
+              seq4[3].rank === seq4[2].rank + 1
+            ) {
+              candidateCombos.push(seq4);
+            }
+          }
+        }
+      }
+
       // Filter valid moves that beat the current pile
       const legalMoves = candidateCombos.filter(
         combo => canBeatPile(combo, currentPile, mustInclude3Club).ok
@@ -2355,10 +2390,12 @@
       const isLeading = !currentPile || !currentPile.cards || currentPile.cards.length === 0;
       legalMoves.sort((a, b) => {
         if (isLeading && a.length !== b.length) {
-          // When leading, prefer pairs/triples over singles if rank is low
+          // When leading, prefer pairs/triples/straights over singles if rank is low
           return b.length - a.length;
         }
-        if (a[0].rank !== b[0].rank) return a[0].rank - b[0].rank;
+        const maxRankA = a[a.length - 1].rank;
+        const maxRankB = b[b.length - 1].rank;
+        if (maxRankA !== maxRankB) return maxRankA - maxRankB;
         return a.length - b.length;
       });
 
