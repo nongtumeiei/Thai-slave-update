@@ -46,14 +46,46 @@
     /* Playing Card Styling */
     .playing-card {
       width: 68px;
-      height: 98px;
-      background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
+      height: 102px;
+      background: linear-gradient(155deg, #ffffff 0%, #f1f5f9 100%);
       border-radius: 10px;
-      box-shadow: -2px 4px 10px rgba(0, 0, 0, 0.45), inset 0 0 0 1px #cbd5e1;
-      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, margin 0.18s ease;
+      box-shadow: -2px 5px 12px rgba(0, 0, 0, 0.45), inset 0 0 0 1px #cbd5e1;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, margin 0.2s ease;
       position: relative;
       cursor: pointer;
       flex-shrink: 0;
+      transform-origin: bottom center;
+    }
+
+    @media (min-width: 640px) {
+      .playing-card {
+        width: 82px;
+        height: 122px;
+        border-radius: 12px;
+      }
+    }
+
+    .playing-card:hover {
+      transform: translateY(-14px) scale(1.06);
+      box-shadow: 0 14px 24px rgba(0, 0, 0, 0.58), 0 0 0 2px rgba(245, 197, 66, 0.85);
+      z-index: 30 !important;
+    }
+
+    .playing-card.selected {
+      transform: translateY(-24px) scale(1.06);
+      box-shadow: 0 18px 28px rgba(0, 0, 0, 0.68), 0 0 0 3px #f5c542;
+      z-index: 40 !important;
+    }
+    /* Realistic Card Pips Grid */
+    .card-pips-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(5, 1fr);
+      width: 100%;
+      height: 100%;
+      align-items: center;
+      justify-items: center;
+      line-height: 1;
     }
 
     @media (min-width: 640px) {
@@ -490,7 +522,7 @@
         </div>
 
         <!-- My Cards Hand Container -->
-        <div id="myHandContainer" class="hand-scroll flex items-end justify-start overflow-x-auto pt-8 pb-4 px-4 sm:px-6 min-h-[144px] sm:min-h-[168px]">
+        <div id="myHandContainer" class="hand-scroll flex items-end justify-start gap-1.5 sm:gap-2 flex-wrap sm:flex-nowrap overflow-x-auto pt-8 pb-4 pl-6 pr-6 min-h-[150px] sm:min-h-[172px]">
           <!-- Player's cards rendered here -->
         </div>
 
@@ -3012,23 +3044,15 @@
       const hostControls = document.getElementById('hostLobbyControls');
       const startBtn = document.getElementById('startGameBtn');
       const waitingMsg = document.getElementById('waitingHostMsg');
-      const readyBtn = document.getElementById('toggleReadyBtn');
 
       if (isHost) {
         hostControls.classList.remove('hidden');
         startBtn.classList.remove('hidden');
         waitingMsg.classList.add('hidden');
-        readyBtn.classList.add('hidden');
       } else {
         hostControls.classList.add('hidden');
         startBtn.classList.add('hidden');
         waitingMsg.classList.remove('hidden');
-        readyBtn.classList.remove('hidden');
-        const me = players.find(p => p.uid === currentUser?.uid);
-        readyBtn.textContent = me?.ready ? '❌ ยกเลิกพร้อม (Not Ready)' : '✅ พร้อมเล่น (Ready)';
-        readyBtn.className = me?.ready
-          ? 'w-full sm:w-auto px-6 py-3 rounded-2xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm transition shadow-md'
-          : 'w-full sm:w-auto px-6 py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm transition shadow-md';
       }
 
       const seatsGrid = document.getElementById('lobbySeatsGrid');
@@ -3036,45 +3060,110 @@
       for (let i = 0; i < 8; i++) {
         const p = players[i];
         if (p) {
-          const isSeatHost = p.uid === roomState.hostId;
           const isMe = p.uid === currentUser?.uid;
+          const isPlayerHost = p.uid === roomState.hostId;
           seatsHtml.push(`
-            <div class="relative p-3 rounded-2xl bg-emerald-900/75 border ${isMe ? 'border-yellow-400' : 'border-emerald-500/40'} flex flex-col items-center text-center shadow-lg">
-              ${isHost && !isSeatHost ? `<button onclick="removePlayerFromLobby('${p.uid}')" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-rose-900/80 hover:bg-rose-700 text-rose-200 text-xs font-bold" title="เตะออก">✕</button>` : ''}
+            <div class="relative p-3 rounded-2xl border ${isMe ? 'bg-emerald-800/80 border-yellow-400/70' : 'bg-emerald-900/60 border-emerald-600/50'} flex flex-col items-center text-center shadow">
+              ${isHost && !isMe ? `<button onclick="removePlayerFromLobby('${p.uid}')" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-rose-900/90 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center" title="Remove">✕</button>` : ''}
               <div class="text-3xl mb-1">${p.avatar || '😎'}</div>
-              <div class="font-bold text-xs sm:text-sm text-white truncate w-full">${escapeHtml(p.name)}</div>
-              <div class="flex flex-wrap items-center justify-center gap-1 mt-1.5">
-                ${isSeatHost ? '<span class="px-2 py-0.5 rounded-full bg-yellow-400/20 text-yellow-300 border border-yellow-400/40 text-[10px] font-bold">👑 หัวหน้าห้อง</span>' : ''}
-                ${p.isBot ? '<span class="px-2 py-0.5 rounded-full bg-indigo-500/25 text-indigo-200 border border-indigo-400/40 text-[10px] font-bold">🤖 บอท AI</span>' : ''}
-                ${!isSeatHost && !p.isBot ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${p.ready ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40' : 'bg-slate-800/80 text-slate-300 border border-slate-600/50'}">${p.ready ? '✅ พร้อม' : '⏳ รอ'}</span>` : ''}
+              <div class="font-bold text-xs sm:text-sm text-white truncate max-w-full">${escapeHtml(p.name)}</div>
+              <div class="mt-1 flex flex-wrap items-center justify-center gap-1">
+                ${isPlayerHost ? `<span class="px-2 py-0.5 rounded-full bg-yellow-400/20 border border-yellow-400/50 text-yellow-300 text-[10px] font-bold">👑 หัวหน้าห้อง</span>` : ''}
+                ${p.isBot ? `<span class="px-2 py-0.5 rounded-full bg-indigo-500/25 border border-indigo-400/50 text-indigo-200 text-[10px] font-bold">🤖 บอท AI</span>` : ''}
+                ${!isPlayerHost && !p.isBot ? `<span class="px-2 py-0.5 rounded-full ${p.ready ? 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50' : 'bg-amber-500/20 text-amber-200 border-amber-400/40'} border text-[10px] font-bold">${p.ready ? '✅ พร้อม' : '⏳ รอกดพร้อม'}</span>` : ''}
               </div>
             </div>
           `);
         } else {
           seatsHtml.push(`
-            <div class="p-3 rounded-2xl bg-emerald-950/40 border border-dashed border-emerald-700/60 flex flex-col items-center justify-center text-center min-h-[104px]">
-              <div class="text-xl opacity-30 mb-1">🪑</div>
-              <div class="text-[11px] text-emerald-400/60 font-medium">ที่นั่งว่าง #${i + 1}</div>
+            <div class="p-3 rounded-2xl border border-dashed border-emerald-700/70 bg-emerald-950/35 flex flex-col items-center justify-center text-center min-h-[104px] text-emerald-500/70">
+              <div class="text-xl mb-1">🪑</div>
+              <div class="text-xs font-medium">ที่นั่งว่าง #${i + 1}</div>
             </div>
           `);
         }
       }
       seatsGrid.innerHTML = seatsHtml.join('');
+
+      const readyBtn = document.getElementById('toggleReadyBtn');
+      const me = players.find(p => p.uid === currentUser?.uid);
+      if (isHost) {
+        readyBtn.classList.add('hidden');
+      } else {
+        readyBtn.classList.remove('hidden');
+        if (me?.ready) {
+          readyBtn.textContent = '❌ ยกเลิกพร้อม (Cancel Ready)';
+          readyBtn.className = 'w-full sm:w-auto px-6 py-3 rounded-2xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm transition shadow-md';
+        } else {
+          readyBtn.textContent = '✅ พร้อมเล่น (Ready)';
+          readyBtn.className = 'w-full sm:w-auto px-6 py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm transition shadow-md';
+        }
+      }
+    }
+
+    function renderCardPipsHtml(card, colorCls) {
+      const s = card.suitSymbol;
+      const r = card.label;
+
+      // Face cards (J, Q, K) with classic badge
+      if (r === 'J' || r === 'Q' || r === 'K') {
+        const icon = r === 'K' ? '♛' : r === 'Q' ? '♕' : '♞';
+        return `
+          <div class="w-full h-full my-0.5 rounded border border-current/25 bg-amber-50/60 flex flex-col items-center justify-center leading-none ${colorCls}">
+            <span class="text-base sm:text-xl opacity-90">${icon}</span>
+            <span class="text-xs sm:text-sm font-black mt-0.5">${s}</span>
+          </div>
+        `;
+      }
+
+      // Ace (A) - single large centerpiece pip
+      if (r === 'A') {
+        return `<div class="w-full h-full flex items-center justify-center text-2xl sm:text-3xl ${colorCls} leading-none">${s}</div>`;
+      }
+
+      // Standard pip coordinates on a 3x5 grid (row 1..5, col 1..3)
+      const pipLayouts = {
+        '2': [[1, 2], [5, 2]],
+        '3': [[1, 2], [3, 2], [5, 2]],
+        '4': [[1, 1], [1, 3], [5, 1], [5, 3]],
+        '5': [[1, 1], [1, 3], [3, 2], [5, 1], [5, 3]],
+        '6': [[1, 1], [1, 3], [3, 1], [3, 3], [5, 1], [5, 3]],
+        '7': [[1, 1], [1, 3], [2, 2], [3, 1], [3, 3], [5, 1], [5, 3]],
+        '8': [[1, 1], [1, 3], [2, 2], [3, 1], [3, 3], [4, 2], [5, 1], [5, 3]],
+        '9': [[1, 1], [1, 3], [2, 1], [2, 3], [3, 2], [4, 1], [4, 3], [5, 1], [5, 3]],
+        '10': [[1, 1], [1, 3], [2, 1], [2, 2], [2, 3], [4, 1], [4, 2], [4, 3], [5, 1], [5, 3]]
+      };
+
+      const coords = pipLayouts[r];
+      if (!coords) {
+        return `<div class="w-full h-full flex items-center justify-center text-2xl sm:text-3xl ${colorCls} leading-none">${s}</div>`;
+      }
+
+      const pipsHtml = coords
+        .map(([row, col]) => {
+          const flip = row >= 4 ? 'rotate-180' : '';
+          return `<span class="text-[9px] sm:text-[11px] font-bold ${colorCls} ${flip}" style="grid-row:${row};grid-column:${col};">${s}</span>`;
+        })
+        .join('');
+
+      return `<div class="card-pips-grid px-0.5 py-0.5">${pipsHtml}</div>`;
     }
 
     function renderCardFaceHtml(card, extraClasses = '', styleAttr = '') {
       const isRed = card.suit === 1 || card.suit === 2;
       const colorCls = isRed ? 'text-rose-600' : 'text-slate-900';
       return `
-        <div class="${extraClasses} flex flex-col justify-between p-1.5 sm:p-2 select-none" style="${styleAttr}">
-          <div class="flex flex-col items-start leading-none ${colorCls}">
-            <span class="text-xs sm:text-sm font-extrabold">${card.label}</span>
-            <span class="text-xs sm:text-sm">${card.suitSymbol}</span>
+        <div class="${extraClasses} flex flex-col justify-between p-1 sm:p-1.5 select-none" style="${styleAttr}">
+          <div class="flex items-center justify-between w-full leading-none ${colorCls} px-0.5">
+            <span class="text-[11px] sm:text-xs font-extrabold">${card.label}</span>
+            <span class="text-[10px] sm:text-xs">${card.suitSymbol}</span>
           </div>
-          <div class="text-2xl sm:text-3xl self-center ${colorCls} leading-none">${card.suitSymbol}</div>
-          <div class="flex flex-col items-end leading-none ${colorCls} rotate-180">
-            <span class="text-xs sm:text-sm font-extrabold">${card.label}</span>
-            <span class="text-xs sm:text-sm">${card.suitSymbol}</span>
+          <div class="flex-1 flex items-center justify-center w-full overflow-hidden py-0.5">
+            ${renderCardPipsHtml(card, colorCls)}
+          </div>
+          <div class="flex items-center justify-between w-full leading-none ${colorCls} rotate-180 px-0.5">
+            <span class="text-[11px] sm:text-xs font-extrabold">${card.label}</span>
+            <span class="text-[10px] sm:text-xs">${card.suitSymbol}</span>
           </div>
         </div>
       `;
@@ -3201,7 +3290,7 @@
           handContainer.innerHTML = myHand.map((card, idx) => {
             const isSelected = selectedCardIds.has(card.id);
             return `
-              <div onclick="toggleCardSelection('${card.id}')" style="margin-left: ${idx === 0 ? '0' : '-18px'}; z-index: ${idx + 1};">
+              <div onclick="toggleCardSelection('${card.id}')" class="shrink-0" style="z-index: ${idx + 1};">
                 ${renderCardFaceHtml(card, `playing-card ${isSelected ? 'selected' : ''}`)}
               </div>
             `;
